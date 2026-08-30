@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"/>
+<meta name="theme-color" content="#17120e"/>
+<title>AI 象棋</title>
+<style>
+:root{--bg:#17120e;--panel:#251b14;--wood:#d7a85e;--line:#4a2c16;--red:#b52323;--black:#191919;--gold:#f1cf86}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:linear-gradient(#17120e,#0e0b09);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;min-height:100vh}
+.app{max-width:520px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 12px calc(20px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+h1{font-size:25px;margin:0}.badge{background:#3a2a1d;padding:7px 10px;border-radius:999px;color:var(--gold);font-weight:700}
+.controls,.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+select,button{font:inherit;border:0;border-radius:12px;padding:12px;background:#34251b;color:white;font-weight:700}
+button.primary{background:#9f2d25} button:active{transform:scale(.98)}
+.status{background:#241a14;border:1px solid #493321;padding:10px 12px;border-radius:12px;margin:8px 0;font-size:14px;min-height:42px}
+.board-wrap{position:relative;background:var(--wood);border:7px solid #6d401f;border-radius:10px;padding:4%;box-shadow:0 10px 30px #0008}
+.board{position:relative;aspect-ratio:8/9}.grid{position:absolute;inset:0}.grid .h{position:absolute;left:0;right:0;border-top:1.5px solid var(--line)}.grid .v{position:absolute;top:0;bottom:0;border-left:1.5px solid var(--line)}
+.river{position:absolute;left:0;right:0;top:44.444%;height:11.111%;display:flex;align-items:center;justify-content:space-around;color:#6d401f;font-family:serif;font-size:clamp(20px,7vw,34px);font-weight:800;pointer-events:none}
+.piece{position:absolute;width:10.8%;aspect-ratio:1;border-radius:50%;background:#f5dfb1;border:2px solid currentColor;box-shadow:0 2px 4px #0008,inset 0 0 0 2px #f9edcf;display:flex;align-items:center;justify-content:center;font-family:serif;font-weight:900;font-size:clamp(18px,6vw,30px);transform:translate(-50%,-50%);z-index:3;transition:left .12s,top .12s}.piece.red{color:var(--red)}.piece.black{color:var(--black)}.piece.sel{outline:4px solid #fff7;transform:translate(-50%,-50%) scale(1.08)}
+.dot{position:absolute;width:6%;aspect-ratio:1;border-radius:50%;background:#2d7b42aa;transform:translate(-50%,-50%);z-index:2}.moves{margin-top:10px;background:#211812;border-radius:12px;padding:10px;max-height:150px;overflow:auto;font-size:13px;color:#e8d7bf}.small{font-size:12px;color:#bda98e;text-align:center;margin-top:8px}
+</style>
+</head>
+<body><div class="app">
+<header><h1>AI 象棋</h1><span class="badge" id="turnBadge">你執紅</span></header>
+<div class="controls"><select id="level"><option value="1">AI 1級・新手</option><option value="2">AI 2級</option><option value="3">AI 3級</option><option value="4" selected>AI 4級・一般</option><option value="5">AI 5級</option><option value="6">AI 6級・進階</option><option value="7">AI 7級</option><option value="8">AI 8級</option><option value="9">AI 9級</option><option value="10">AI 10級・挑戰</option></select><select id="side"><option value="r">我執紅</option><option value="b">我執黑</option></select></div>
+<div class="status" id="status">紅方先行。點棋子，再點目的地。</div>
+<div class="board-wrap"><div class="board" id="board"><div class="grid" id="grid"></div><div class="river"><span>楚 河</span><span>漢 界</span></div></div></div>
+<div class="actions"><button id="undo">悔棋</button><button id="hint">提示</button><button class="primary" id="newgame">新對局</button><button id="flip">翻轉棋盤</button></div>
+<div class="moves" id="moves">棋譜：尚未開始</div><div class="small">手機觸控・10級 AI</div></div>
+<script>
+const B=document.getElementById('board'),S=document.getElementById('status'),M=document.getElementById('moves');
+const names={K:'帥',A:'仕',B:'相',N:'馬',R:'車',C:'炮',P:'兵',k:'將',a:'士',b:'象',n:'馬',r:'車',c:'炮',p:'卒'};
+let board,turn='r',human='r',sel=null,legal=[],history=[],flipped=false,thinking=false;
+function side(p){return p&&p===p.toUpperCase()?'r':'b'}function inside(x,y){return x>=0&&x<9&&y>=0&&y<10}
+function init(){board=Array.from({length:10},()=>Array(9).fill(null));const top="rnbakabnr";for(let x=0;x<9;x++){board[0][x]=top[x];board[9][x]=top[x].toUpperCase()}board[2][1]=board[2][7]='c';board[7][1]=board[7][7]='C';[0,2,4,6,8].forEach(x=>{board[3][x]='p';board[6][x]='P'});turn='r';human=document.getElementById('side').value;sel=null;history=[];thinking=false;render();setStatus("紅方先行。點棋子，再點目的地。");if(human==='b')setTimeout(aiMove,350)}
+function grid(){let s='';for(let i=0;i<10;i++)s+=`<i class=h style="top:${i*100/9}%"></i>`;for(let i=0;i<9;i++)s+=`<i class=v style="left:${i*100/8}%"></i>`;document.getElementById('grid').innerHTML=s}
+function pos(x,y){let xx=flipped?8-x:x,yy=flipped?9-y:y;return[xx*100/8,yy*100/9]}
+function render(){B.querySelectorAll('.piece,.dot').forEach(e=>e.remove());for(let y=0;y<10;y++)for(let x=0;x<9;x++){let p=board[y][x];if(!p)continue;let[l,t]=pos(x,y),d=document.createElement('div');d.className='piece '+(side(p)==='r'?'red':'black')+(sel&&sel.x===x&&sel.y===y?' sel':'');d.textContent=names[p];d.style.left=l+'%';d.style.top=t+'%';d.onclick=()=>tap(x,y);B.appendChild(d)}legal.forEach(m=>{let[l,t]=pos(m.x,m.y),d=document.createElement('div');d.className='dot';d.style.left=l+'%';d.style.top=t+'%';d.onclick=()=>tap(m.x,m.y);B.appendChild(d)});document.getElementById('turnBadge').textContent=(human==='r'?'你執紅':'你執黑')+'・'+(turn==='r'?'紅走':'黑走');M.textContent=history.length?'棋譜：'+history.map((h,i)=>`${i+1}.${names[h.p]} ${h.fx},${h.fy}→${h.tx},${h.ty}`).join('　'):'棋譜：尚未開始'}
+function pseudo(x,y){let p=board[y][x],s=side(p),t=p.toLowerCase(),out=[],add=(nx,ny)=>{if(inside(nx,ny)&&(!board[ny][nx]||side(board[ny][nx])!==s))out.push({x:nx,y:ny})};if(t==='r'){[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{let nx=x+dx,ny=y+dy;while(inside(nx,ny)){if(board[ny][nx]){if(side(board[ny][nx])!==s)add(nx,ny);break}add(nx,ny);nx+=dx;ny+=dy}})}if(t==='c'){[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{let nx=x+dx,ny=y+dy,j=false;while(inside(nx,ny)){if(!j){if(board[ny][nx])j=true;else add(nx,ny)}else if(board[ny][nx]){if(side(board[ny][nx])!==s)add(nx,ny);break}nx+=dx;ny+=dy}})}if(t==='n'){[[1,2,0,1],[-1,2,0,1],[1,-2,0,-1],[-1,-2,0,-1],[2,1,1,0],[2,-1,1,0],[-2,1,-1,0],[-2,-1,-1,0]].forEach(([dx,dy,lx,ly])=>{if(inside(x+lx,y+ly)&&!board[y+ly][x+lx])add(x+dx,y+dy)})}if(t==='b'){[[2,2],[2,-2],[-2,2],[-2,-2]].forEach(([dx,dy])=>{let ny=y+dy;if((s==='r'&&ny>=5)||(s==='b'&&ny<=4))if(inside(x+dx,ny)&&!board[y+dy/2][x+dx/2])add(x+dx,ny)})}if(t==='a'){[[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([dx,dy])=>{let nx=x+dx,ny=y+dy;if(nx>=3&&nx<=5&&((s==='r'&&ny>=7&&ny<=9)||(s==='b'&&ny<=2)))add(nx,ny)})}if(t==='k'){[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{let nx=x+dx,ny=y+dy;if(nx>=3&&nx<=5&&((s==='r'&&ny>=7&&ny<=9)||(s==='b'&&ny<=2)))add(nx,ny)});let dy=s==='r'?-1:1,ny=y+dy;while(inside(x,ny)){if(board[ny][x]){if(board[ny][x].toLowerCase()==='k'&&side(board[ny][x])!==s)add(x,ny);break}ny+=dy}}if(t==='p'){let dy=s==='r'?-1:1;add(x,y+dy);if((s==='r'&&y<=4)||(s==='b'&&y>=5)){add(x-1,y);add(x+1,y)}}return out}
+function kingSafe(s){let k=null;for(let y=0;y<10;y++)for(let x=0;x<9;x++)if(board[y][x]===(s==='r'?'K':'k'))k={x,y};if(!k)return false;let os=s==='r'?'b':'r';for(let y=0;y<10;y++)for(let x=0;x<9;x++)if(side(board[y][x])===os&&pseudo(x,y).some(m=>m.x===k.x&&m.y===k.y))return false;return true}
+function movesFor(x,y){let p=board[y][x],s=side(p);return pseudo(x,y).filter(m=>{let q=board[m.y][m.x];board[m.y][m.x]=p;board[y][x]=null;let ok=kingSafe(s);board[y][x]=p;board[m.y][m.x]=q;return ok})}
+function allMoves(s){let a=[];for(let y=0;y<10;y++)for(let x=0;x<9;x++)if(side(board[y][x])===s)movesFor(x,y).forEach(m=>a.push({fx:x,fy:y,tx:m.x,ty:m.y,p:board[y][x],cap:board[m.y][m.x]}));return a}
+function tap(x,y){if(thinking||turn!==human)return;let p=board[y][x];if(sel&&legal.some(m=>m.x===x&&m.y===y)){makeMove(sel.x,sel.y,x,y);sel=null;legal=[];return}if(p&&side(p)===human){sel={x,y};legal=movesFor(x,y);render()}else{sel=null;legal=[];render()}}
+function makeMove(fx,fy,tx,ty,fromAI=false){let p=board[fy][fx],cap=board[ty][tx];history.push({p,cap,fx,fy,tx,ty});board[ty][tx]=p;board[fy][fx]=null;turn=turn==='r'?'b':'r';sel=null;legal=[];render();let ms=allMoves(turn);if(!ms.length){setStatus((turn===human?'你':'AI')+'無合法棋步，對局結束。');thinking=false;return}setStatus(turn===human?'輪到你。':"AI 思考中…");if(turn!==human&&!fromAI)setTimeout(aiMove,180)}
+const val={k:100000,r:900,c:450,n:400,b:220,a:220,p:100};function evalBoard(s){let z=0;for(let y=0;y<10;y++)for(let x=0;x<9;x++){let p=board[y][x];if(p){let v=val[p.toLowerCase()]+(p.toLowerCase()==='p'?((side(p)==='r'?9-y:y)*8):0);z+=(side(p)===s?v:-v)}}return z}
+function scoreMove(m,s,level){let sc=(m.cap?val[m.cap.toLowerCase()]*10:0)+Math.random()*Math.max(2,120-level*10);board[m.ty][m.tx]=m.p;board[m.fy][m.fx]=null;sc+=evalBoard(s)*.02;if(level>=4){let opp=allMoves(s==='r'?'b':'r');let danger=opp.reduce((a,o)=>Math.max(a,o.cap?val[o.cap.toLowerCase()]:0),0);sc-=danger*(level/12)}board[m.fy][m.fx]=m.p;board[m.ty][m.tx]=m.cap;return sc}
+function aiMove(){if(turn===human)return;thinking=true;render();let level=+document.getElementById('level').value,m=allMoves(turn);if(!m.length){thinking=false;return}m.sort((a,b)=>scoreMove(b,turn,level)-scoreMove(a,turn,level));let pool=Math.max(1,Math.round((11-level)/2)),pick=m[Math.floor(Math.random()*Math.min(pool,m.length))];thinking=false;makeMove(pick.fx,pick.fy,pick.tx,pick.ty,true)}
+function setStatus(x){S.textContent=x}
+document.getElementById('newgame').onclick=init;document.getElementById('side').onchange=init;document.getElementById('flip').onclick=()=>{flipped=!flipped;render()};document.getElementById('undo').onclick=()=>{if(thinking||!history.length)return;let n=(turn===human&&history.length>=2)?2:1;while(n--&&history.length){let h=history.pop();board[h.fy][h.fx]=h.p;board[h.ty][h.tx]=h.cap;turn=turn==='r'?'b':'r'}sel=null;legal=[];render();setStatus('已悔棋。')};document.getElementById('hint').onclick=()=>{if(turn!==human)return;let m=allMoves(human);if(!m.length)return;m.sort((a,b)=>scoreMove(b,human,10)-scoreMove(a,human,10));let q=m[0];setStatus(`提示：${names[q.p]} 從 (${q.fx},${q.fy}) 走到 (${q.tx},${q.ty})`)};grid();init();
+</script></body></html>
